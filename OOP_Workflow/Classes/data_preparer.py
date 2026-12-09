@@ -7,10 +7,10 @@ import pandas as pd
 
 from .preparation.collection import (
     INPUT_FILENAMES,
-    process_input_file,
+    filter_missing_salary,
     identify_join_columns,
     merge_dataframes,
-    filter_missing_salary,
+    process_input_file,
 )
 
 

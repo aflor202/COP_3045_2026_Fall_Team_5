@@ -6,15 +6,16 @@ from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
+import pandas as pd
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
-    SimpleDocTemplate,
-    Paragraph,
-    Spacer,
     Image,
     PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
 )
 
 
@@ -124,7 +125,11 @@ class PDFReport:
         for column in ["salary", "AB", "POS", "PB", "WP", "ZR"]:
             if column in missing:
                 count = missing[column]
-                percent = count / overview["total_rows"] * 100
+                percent = (
+                    count / overview["total_rows"] * 100
+                    if overview["total_rows"]
+                    else 0.0
+                )
 
                 self._add_paragraph(
                     f"{column}: {count:,} missing "
@@ -162,14 +167,42 @@ class PDFReport:
         league_text = []
 
         for league, row in salary["league_summary"].iterrows():
+            mean_str = (
+                f"${row['mean']:,.2f}" if pd.notna(row["mean"]) else "N/A"
+            )
+            median_str = (
+                f"${row['median']:,.2f}" if pd.notna(row["median"]) else "N/A"
+            )
             league_text.append(
-                f"{league}: mean ${row['mean']:,.2f}, "
-                f"median ${row['median']:,.2f}."
+                f"{league}: mean {mean_str}, median {median_str}."
             )
 
-        teams = salary["team_summary"]["median"]
-        players = salary["top_players"]
+        teams = salary["team_summary"]["median"].dropna()
+        players = salary["top_players"].dropna()
         year = salary["latest_year"]
+
+        team_summary_text = (
+            (
+                f"{teams.idxmax()} has the highest median "
+                f"salary at ${teams.max():,.2f}, while "
+                f"{teams.idxmin()} has the lowest median "
+                f"salary at ${teams.min():,.2f}. "
+                f"This measures typical player salaries, "
+                f"not total team payroll."
+            )
+            if not teams.empty
+            else f"No team salary summary was available for {year}."
+        )
+
+        top_players_text = (
+            (
+                f"Player {players.idxmax()} has the highest "
+                f"recorded salary at ${players.max():,.2f}. "
+                f"The ranking includes ties at tenth place."
+            )
+            if not players.empty
+            else f"No player salary rankings were available for {year}."
+        )
 
         return {
             "salary_distribution.png": (
@@ -189,20 +222,9 @@ class PDFReport:
                 "season or player composition."
             ),
 
-            f"median_salary_by_team_{year}.png": (
-                f"{teams.idxmax()} has the highest median "
-                f"salary at ${teams.max():,.2f}, while "
-                f"{teams.idxmin()} has the lowest median "
-                f"salary at ${teams.min():,.2f}. "
-                f"This measures typical player salaries, "
-                f"not total team payroll."
-            ),
+            f"median_salary_by_team_{year}.png": team_summary_text,
 
-            f"highest_paid_players_{year}.png": (
-                f"Player {players.idxmax()} has the highest "
-                f"recorded salary at ${players.max():,.2f}. "
-                f"The ranking includes ties at tenth place."
-            ),
+            f"highest_paid_players_{year}.png": top_players_text,
         }
 
     def _build_graphs(

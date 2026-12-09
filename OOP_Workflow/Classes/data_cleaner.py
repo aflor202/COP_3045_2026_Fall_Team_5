@@ -41,7 +41,12 @@ class DataCleaner:
         for column in data.select_dtypes(
             include=["object", "string"]
         ).columns:
-            data[column] = data[column].str.strip().replace("", pd.NA)
+            data[column] = (
+                data[column]
+                .astype("string")
+                .str.strip()
+                .replace("", pd.NA)
+            )
 
         return data
 

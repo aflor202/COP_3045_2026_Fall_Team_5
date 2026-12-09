@@ -11,9 +11,9 @@ from typing import Any
 import pandas as pd
 
 from .eda import calculate_eda_statistics, generate_eda_graphs
-from .eda.validation import validate_csv_destination, validate_dataframe
 from .eda.salary_analysis import calculate_salary_analysis
 from .eda.salary_graphs import generate_salary_graphs
+from .eda.validation import validate_csv_destination, validate_dataframe
 
 
 class DataAnalyzer:

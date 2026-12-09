@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
 from typing import Any, Self
@@ -355,8 +355,8 @@ class AnalysisPipeline:
             analysis_csv_path=self._config.analysis_csv_path,
             graph_paths=tuple(Path(path) for path in self._graph_paths),
             report_path=report_path,
-            raw_rows=int(len(self._prepared_df)),
-            clean_rows=int(len(self._clean_df)),
+            raw_rows=len(self._prepared_df),
+            clean_rows=len(self._clean_df),
             graph_count=len(self._graph_paths),
         )
 

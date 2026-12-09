@@ -5,10 +5,13 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
+import pandas as pd
 import seaborn as sns
+from matplotlib.container import BarContainer
+from matplotlib.figure import Figure
 
 
-def save_graph(fig: plt.Figure, path: Path) -> str:
+def save_graph(fig: Figure, path: Path) -> str:
     """Save a graph and release its resources."""
     try:
         fig.savefig(path, dpi=300, bbox_inches="tight")
@@ -98,8 +101,10 @@ def plot_league_salaries(
         / 1_000_000
     )
 
-    plot_data.columns = ["Mean", "Median"]
-    plot_data.index = ["American League", "National League"]
+    plot_data = plot_data.rename(
+        columns={"mean": "Mean", "median": "Median"},
+        index={"AL": "American League", "NL": "National League"},
+    )
 
     fig, ax = plt.subplots(figsize=(9, 6))
 
@@ -111,12 +116,15 @@ def plot_league_salaries(
     )
 
     for container in ax.containers:
-        ax.bar_label(container, fmt="%.2f", padding=3)
+        if isinstance(container, BarContainer):
+            ax.bar_label(container, fmt="%.2f", padding=3)
 
     ax.set_title("Mean and Median Salaries by League")
     ax.set_xlabel("League")
     ax.set_ylabel("Salary (millions of dollars)")
-    ax.set_ylim(0, plot_data.max().max() * 1.2)
+    max_salary = plot_data.max().max()
+    if pd.notna(max_salary) and max_salary > 0:
+        ax.set_ylim(0, float(max_salary) * 1.2)
     ax.legend()
 
     fig.tight_layout()
@@ -146,9 +154,9 @@ def plot_team_salaries(
     ax.set_title(f"Median Player Salary by Team, {year}")
     ax.set_xlabel("Median salary (millions of dollars)")
     ax.set_ylabel("Team ID")
-    ax.set_xlim(
-        0, summary["median"].max() / 1_000_000 * 1.2
-    )
+    max_team_median = summary["median"].max()
+    if pd.notna(max_team_median) and max_team_median > 0:
+        ax.set_xlim(0, float(max_team_median) / 1_000_000 * 1.2)
 
     fig.tight_layout()
 
@@ -181,7 +189,9 @@ def plot_top_players(
 
     ax.set_xlabel("Salary (millions of dollars)")
     ax.set_ylabel("Player ID")
-    ax.set_xlim(0, players.max() / 1_000_000 * 1.15)
+    max_player_salary = players.max()
+    if pd.notna(max_player_salary) and max_player_salary > 0:
+        ax.set_xlim(0, float(max_player_salary) / 1_000_000 * 1.15)
 
     fig.tight_layout()
 

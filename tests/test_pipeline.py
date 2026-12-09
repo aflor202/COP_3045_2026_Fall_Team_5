@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 _START_DIR = (
     Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd().resolve()
@@ -19,9 +19,9 @@ for _candidate in (_START_DIR, *_START_DIR.parents):
 import pandas as pd
 import pytest
 
-from OOP_Workflow.main import main as cli_main
 from OOP_Workflow.Classes.baseball_database import BaseballDatabase
 from OOP_Workflow.Classes.data_cleaner import DataCleaner
+from OOP_Workflow.main import main as cli_main
 from OOP_Workflow.pipeline import AnalysisPipeline, PipelineConfig, PipelineResult
 
 

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 _START_DIR = (
     Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd().resolve()

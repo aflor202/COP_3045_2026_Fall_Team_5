@@ -4,6 +4,7 @@ Each function accepts a pandas DataFrame. Results are standard dictionaries,
 which can be passed to the PDF reporter or tested independently.
 """
 
+import math
 from typing import Any
 
 import pandas as pd
@@ -15,8 +16,8 @@ def dataset_overview(data: pd.DataFrame) -> dict[str, int]:
     """Summarize rows, columns and fully duplicated records."""
     data = validate_dataframe(data)
     return {
-        "total_rows": int(len(data)),
-        "total_columns": int(len(data.columns)),
+        "total_rows": len(data),
+        "total_columns": len(data.columns),
         "duplicate_rows": int(data.duplicated().sum()),
     }
 
@@ -49,13 +50,12 @@ def categorical_statistics(data: pd.DataFrame) -> dict[str, dict[str, Any]]:
     data = validate_dataframe(data)
     categorical_data = data.select_dtypes(exclude="number")
     results: dict[str, dict[str, Any]] = {}
-    for column in categorical_data.columns:
-        series = categorical_data[column]
+    for column, series in categorical_data.items():
         counts = series.value_counts(dropna=True)
         results[str(column)] = {
             "unique_values": int(series.nunique(dropna=True)),
             "most_common": str(counts.index[0]) if not counts.empty else None,
-            "most_common_count": int(counts.iloc[0]) if not counts.empty else 0,
+            "most_common_count": int(counts.to_numpy()[0]) if not counts.empty else 0,
         }
     return results
 
@@ -68,13 +68,16 @@ def correlation_statistics(data: pd.DataFrame) -> dict[str, dict[str, float | No
         return {}
 
     correlations = numeric_data.corr()
-    return {
-        str(column): {
-            str(other): None if pd.isna(value) else round(float(value), 3)
-            for other, value in correlations[column].items()
-        }
-        for column in correlations.columns
-    }
+    results: dict[str, dict[str, float | None]] = {}
+    for column, series in correlations.items():
+        col_dict: dict[str, float | None] = {}
+        for other, value in series.items():
+            numeric_val = float(value)
+            col_dict[str(other)] = (
+                None if math.isnan(numeric_val) else round(numeric_val, 3)
+            )
+        results[str(column)] = col_dict
+    return results
 
 
 def calculate_eda_statistics(data: pd.DataFrame) -> dict[str, dict[str, Any]]:

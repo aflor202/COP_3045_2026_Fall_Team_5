@@ -6,7 +6,6 @@ from typing import Final
 
 import pandas as pd
 
-
 LOGGER = logging.getLogger(__name__)
 MINIMUM_YEAR: Final[int] = 2000
 INPUT_FILENAMES: Final[tuple[str, str, str]] = (
@@ -70,14 +69,20 @@ def normalize_dataframe(dataframe: pd.DataFrame) -> pd.DataFrame:
         normalized[column_name] = normalized[column_name].astype("string").str.strip()
 
     for column_name in normalized.columns:
-        if column_name in IDENTIFIER_COLUMNS or column_name == "yearID":
+        if column_name in IDENTIFIER_COLUMNS:
             continue
-        if not pd.api.types.is_object_dtype(normalized[column_name]):
+        series = normalized[column_name]
+        if not isinstance(series, pd.Series) or not pd.api.types.is_object_dtype(
+            series
+        ):
             continue
 
-        numeric_values = pd.to_numeric(normalized[column_name], errors="coerce")
-        non_missing_count = normalized[column_name].notna().sum()
-        numeric_count = numeric_values.notna().sum()
+        numeric_values = pd.Series(
+            pd.to_numeric(series, errors="coerce"),
+            index=normalized.index,
+        )
+        non_missing_count = int(series.notna().sum())
+        numeric_count = int(numeric_values.notna().sum())
         if non_missing_count > 0 and numeric_count == non_missing_count:
             normalized[column_name] = numeric_values
 
@@ -101,13 +106,16 @@ def filter_by_year(dataframe: pd.DataFrame, input_path: Path) -> pd.DataFrame:
         LOGGER.error(message)
         raise ValueError(message)
 
-    parsed_years = pd.to_numeric(dataframe["yearID"], errors="coerce")
+    parsed_years = pd.Series(
+        pd.to_numeric(dataframe["yearID"], errors="coerce"),
+        index=dataframe.index,
+    )
     valid_rows = parsed_years.ge(MINIMUM_YEAR).fillna(False)
     filtered = dataframe.loc[valid_rows].copy()
     filtered["yearID"] = parsed_years.loc[valid_rows].astype("Int64")
 
     removed_count = len(dataframe) - len(filtered)
-    invalid_year_count = parsed_years.isna().sum()
+    invalid_year_count = int(parsed_years.isna().sum())
     LOGGER.info(
         "Removed %d records from %s during year filtering (%d invalid/unparseable years).",
         removed_count,
@@ -189,6 +197,9 @@ def process_input_file(input_path: Path) -> pd.DataFrame:
 
 def identify_join_columns(dataframes: list[pd.DataFrame]) -> list[str]:
     """Infer and validate the shared composite key for the three sources."""
+    if not dataframes:
+        raise ValueError("At least one DataFrame is required to identify join columns.")
+
     shared_columns = set(dataframes[0].columns)
     for dataframe in dataframes[1:]:
         shared_columns.intersection_update(dataframe.columns)
@@ -220,10 +231,17 @@ def merge_dataframes(
     key_columns: list[str],
 ) -> pd.DataFrame:
     """Full-outer merge all filtered sources and report unmatched records."""
+    if not dataframes or len(dataframes) != len(input_paths):
+        raise ValueError(
+            "dataframes and input_paths must be non-empty and of equal length."
+        )
+
     merged_dataframe = dataframes[0]
     log_duplicate_keys(merged_dataframe, key_columns, input_paths[0].name)
 
-    for dataframe, input_path in zip(dataframes[1:], input_paths[1:]):
+    for dataframe, input_path in zip(
+        dataframes[1:], input_paths[1:], strict=True
+    ):
         log_duplicate_keys(dataframe, key_columns, input_path.name)
         merge_indicator = "_merge_status"
         merged_dataframe = merged_dataframe.merge(
@@ -264,7 +282,7 @@ def filter_missing_salary(dataframe: pd.DataFrame) -> pd.DataFrame:
     if "salary" not in dataframe.columns:
         raise ValueError("Merged DataFrame is missing the salary column.")
 
-    valid_salary = dataframe["salary"].notna()
+    valid_salary = pd.Series(dataframe["salary"].notna(), index=dataframe.index)
     removed_count = int((~valid_salary).sum())
 
     LOGGER.info(

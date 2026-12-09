@@ -4,11 +4,12 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.figure import Figure
 
 from .validation import ensure_directory, validate_dataframe
 
 
-def _save_figure(fig: plt.Figure, path: Path) -> str:
+def _save_figure(fig: Figure, path: Path) -> str:
     """Save a figure, always close it, and report filesystem failures."""
     try:
         fig.savefig(path, dpi=150, bbox_inches="tight")
@@ -24,7 +25,11 @@ def plot_numeric_distributions(
 ) -> list[str]:
     """Save a histogram for each of the first max_columns numeric variables."""
     data = validate_dataframe(data)
-    if isinstance(max_columns, bool) or not isinstance(max_columns, int) or max_columns < 1:
+    if (
+        isinstance(max_columns, bool)
+        or not isinstance(max_columns, int)
+        or max_columns < 1
+    ):
         raise ValueError("max_columns must be a positive integer.")
     folder = ensure_directory(graph_folder)
     numeric_data = data.select_dtypes(include="number")
@@ -37,7 +42,11 @@ def plot_numeric_distributions(
         fig, ax = plt.subplots(figsize=(7, 4))
         try:
             ax.hist(values.to_numpy(dtype=float), bins=20, edgecolor="black")
-            ax.set(title=f"Distribution of {column}", xlabel=str(column), ylabel="Count")
+            ax.set(
+                title=f"Distribution of {column}",
+                xlabel=str(column),
+                ylabel="Count",
+            )
             fig.tight_layout()
         except Exception:
             plt.close(fig)
@@ -50,14 +59,15 @@ def plot_missing_values(data: pd.DataFrame, graph_folder: str | Path) -> str | N
     """Save a missing-values bar chart, or return None when none are missing."""
     data = validate_dataframe(data)
     missing = data.isna().sum()
-    missing = missing[missing > 0].sort_values(ascending=False)
+    missing = missing.loc[missing > 0]
     if missing.empty:
         return None
+    missing = missing.sort_values(ascending=False)
 
     folder = ensure_directory(graph_folder)
     fig, ax = plt.subplots(figsize=(max(7, len(missing) * 0.6), 4))
     try:
-        ax.bar(missing.index.astype(str), missing.values)
+        ax.bar(missing.index.astype(str), missing.to_numpy(dtype=float))
         ax.set(title="Missing Values by Column", xlabel="Column", ylabel="Missing rows")
         ax.tick_params(axis="x", labelrotation=45)
         fig.tight_layout()
@@ -67,7 +77,9 @@ def plot_missing_values(data: pd.DataFrame, graph_folder: str | Path) -> str | N
     return _save_figure(fig, folder / "missing_values.png")
 
 
-def plot_correlation_heatmap(data: pd.DataFrame, graph_folder: str | Path) -> str | None:
+def plot_correlation_heatmap(
+    data: pd.DataFrame, graph_folder: str | Path
+) -> str | None:
     """Save a Pearson correlation heatmap when valid correlations exist."""
     data = validate_dataframe(data)
     numeric_data = data.select_dtypes(include="number")
