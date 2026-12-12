@@ -30,7 +30,7 @@ OOP_Workflow/Classes/*  (Domain & stage components)
 | **Data Preparation, Storage & Cleaning** | Load & outer-merge raw CSVs (`yearID >= 2000`), SQLite roundtrip, deduplication, whitespace trimming, numeric coercion | `OOP_Workflow/Classes/data_preparer.py`, `OOP_Workflow/Classes/preparation/collection.py`, `OOP_Workflow/Classes/baseball_database.py`, `OOP_Workflow/Classes/data_cleaner.py` |
 | **Exploratory Data Analysis** | Input validation, descriptive statistics, missingness, batting-salary Pearson correlations, league/team/top-player summaries | `OOP_Workflow/Classes/data_analyzer.py`, `OOP_Workflow/Classes/eda/validation.py`, `OOP_Workflow/Classes/eda/non_graphical.py`, `OOP_Workflow/Classes/eda/salary_analysis.py` |
 | **Visualizations & PDF Reporting** | Headless PNG generation (generic EDA + 5 baseball salary charts) and ReportLab PDF compilation | `OOP_Workflow/Classes/eda/graphical.py`, `OOP_Workflow/Classes/eda/salary_graphs.py`, `OOP_Workflow/Classes/pdf_report.py` |
-| **OOP Orchestration, CLI, Env & QA** | `PipelineConfig` / `AnalysisPipeline` facade, `argparse` CLI, reproducible `environment.yml`, and `pytest` suite | `OOP_Workflow/pipeline.py`, `OOP_Workflow/main.py`, `environment.yml`, `pytest.ini`, `tests/conftest.py`, `tests/test_pipeline.py` |
+| **OOP Orchestration, CLI, Env & QA** | `PipelineConfig` / `AnalysisPipeline` facade, `argparse` CLI, reproducible `environment.yml`, and `pytest` suite | `OOP_Workflow/pipeline.py`, `OOP_Workflow/main.py`, `environment.yml`, `pytest.ini`, `tests/conftest.py`, `tests/test_pipeline.py`, `tests/test_functions.py`
 
 ---
 
@@ -55,8 +55,9 @@ COP_3045_2026_Fall_Team_5/
 │       ├── preparation/                 # Reusable CSV loading & merge helpers
 │       └── eda/                         # Validation, non-graphical/graphical EDA, salary modules
 ├── tests/
-│   ├── conftest.py                      # Headless Agg setup & synthetic_raw_data_dir fixture
-│   └── test_pipeline.py                 # Unit, contract, integration, and CLI tests
+│   ├── conftest.py         # Shared testing configuration and fixtures
+│   ├── test_functions.py   # EDA unit tests for normal, boundary, and invalid inputs
+│   └── test_pipeline.py    # Unit, integration, and CLI tests
 └── my_modules/
     ├── 00-Raw_Data/                     # Default input CSVs (Batting.csv, Fielding.csv, Salaries.csv)
     ├── 01-Data_Preparation/             # Legacy preparation scripts & notes
@@ -81,35 +82,45 @@ To update an existing `COP3045` environment cleanly:
 ```bash
 conda env update -n COP3045 -f environment.yml --prune
 ```
-
----
-
 ## Usage (CLI & Module Entry Point)
 
-Run the full pipeline from inside `OOP_Workflow/`, from the repository root, or as a Python module:
+Run the application from the repository root:
+
+```bash
+python OOP_Workflow/main.py
+```
+
+Or run it as a Python module:
+
+```bash
+python -m OOP_Workflow.main
+```
+
+Alternatively, run the application from inside the OOP_Workflow directory:
 
 ```bash
 cd OOP_Workflow
 python main.py
-# or from the repository root:
-python OOP_Workflow/main.py
-python -m OOP_Workflow.main
 ```
 
 ### CLI Options
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
-| `--raw-data-dir` | `my_modules/00-Raw_Data` | Directory containing `Batting.csv`, `Fielding.csv`, and `Salaries.csv` |
-| `--output-dir` | `OOP_Workflow/OOP-Outputs` | Output directory for the SQLite DB, CSVs, PNG charts, and PDF report |
-| `--report-filename` | `analysis_report.pdf` | Filename for the generated PDF inside `--output-dir` |
-| `--log-level` | `INFO` | Logging verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `--raw-data-dir` | `my_modules/00-Raw_Data` | Directory containing Batting.csv, Fielding.csv, and Salaries.csv |
+| `--output-dir` | `OOP_Workflow/OOP-Outputs` | Output directory for the SQLite database, CSVs, graphs, and PDF report |
+| `--report-filename` | `analysis_report.pdf` | Filename for the generated PDF report |
+| `--log-level` | `INFO` | Logging verbosity (DEBUG, INFO, WARNING, ERROR) |
 
-Example with custom paths and logging:
+Example with custom paths and logging from the repository root:
 
 ```bash
 python OOP_Workflow/main.py --raw-data-dir my_modules/00-Raw_Data --output-dir OOP_Workflow/OOP-Outputs --report-filename baseball_report.pdf --log-level DEBUG
 ```
+
+---
+
+
 
 ### Generated Output Artifacts
 
@@ -124,18 +135,52 @@ All generated artifacts are written into `--output-dir` (default `OOP_Workflow/O
 
 ---
 
-## Testing & Validation
 
-Run the full automated `pytest` suite:
+## Testing and Validation
+
+The application uses pytest to verify individual functions and the complete data analysis pipeline.
+
+Run all automated tests from the repository root:
 
 ```bash
 python -m pytest -v
 ```
 
-What the suite verifies (`tests/test_pipeline.py`):
-- **Fail-fast config validation:** Missing `--raw-data-dir` or missing required raw CSV files raise `FileNotFoundError` at initialization.
-- **Stage-order state guards:** Calling `clean_data()`, `run_analysis()`, or `build_report()`, or accessing `clean_df` before prerequisite stages raises `RuntimeError`.
-- **Encapsulation:** Mutating the DataFrame returned by `pipeline.clean_df` does not alter internal pipeline state.
-- **Stage contracts:** `DataCleaner` preserves the expected 37-column schema and numeric dtypes, and `BaseballDatabase` persists, exports, and closes cleanly.
-- **Headless end-to-end integration:** `AnalysisPipeline.run()` produces non-empty SQLite/CSV artifacts, `>= 5` PNG graphs, and a valid `%PDF-` report (`> 1024` bytes) under `Agg` backend.
-- **CLI exit codes:** `main()` returns `0` on valid inputs and `1` on missing input paths.
+### EDA Function Unit Tests
+
+The `tests/test_functions.py` file contains 22 test cases covering three functions:
+
+- `numeric_statistics()` calculates descriptive statistics for numerical columns.
+- `dataset_overview()` summarizes the dataset structure.
+- `missing_value_counts()` identifies missing values across columns.
+
+The tests cover the following categories:
+
+- **Normal cases:** Valid datasets with expected results.
+- **Boundary cases:** Single-row datasets, datasets without numerical columns, and columns with all or no missing values.
+- **Invalid inputs:** Incorrect data types or invalid values that should raise TypeError or ValueError.
+
+Run these tests independently:
+
+```bash
+python -m pytest tests/test_functions.py -v
+```
+
+### Pipeline Tests
+
+The `tests/test_pipeline.py` file contains seven tests covering:
+
+- Missing directories and required CSV files.
+- Correct execution order of pipeline stages.
+- Protection of internal DataFrame data.
+- Data cleaning and database operations.
+- End-to-end pipeline execution and PDF generation.
+- Command-line interface success and failure handling.
+
+Run these tests independently:
+
+```bash
+python -m pytest tests/test_pipeline.py -v
+```
+
+The complete automated test suite contains 29 test cases.
